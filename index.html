@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الحقل المغناطيسي بالواقع المعزز</title>
+<style>
+:root { --bg: #f4f2ec; --card: #fff; --fg: #1d2330; --mute: #5d6574; --line: #e1ddd2; --blue: #1f6fb8; --gold: #a8741a; --paper: #fbfaf6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #14171d; --card: #1c2028; --fg: #e8ebf0; --mute: #a3abb8; --line: #2e3440; --blue: #5aa2e6; --gold: #e0b45c; --paper: #f5f3ee; } }
+:root[data-theme="dark"] { --bg: #14171d; --card: #1c2028; --fg: #e8ebf0; --mute: #a3abb8; --line: #2e3440; --blue: #5aa2e6; --gold: #e0b45c; --paper: #f5f3ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 'Simplified Arabic', 'Noto Naskh Arabic', 'Segoe UI', system-ui, sans-serif; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h1 { margin: 0 0 4px; font-size: 26px; } .sub { color: var(--mute); margin: 0 0 14px; }
+.btn { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; min-height: 40px; }
+.btn:hover { border-color: var(--blue); } .btn.pri { background: var(--blue); border-color: var(--blue); color: #fff; } .btn.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+#start { display: grid; gap: 12px; } #start .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+#start .big .btn { min-height: 64px; font-size: 17px; border-radius: 14px; }
+.hint { color: var(--mute); font-size: 14px; }
+.stagebox { background: #111; border-radius: 16px; overflow: hidden; display: flex; justify-content: center; }
+#view { display: block; touch-action: none; }
+#ctl { display: grid; gap: 10px; margin-top: 10px; }
+.lab { font-weight: 700; margin-inline-end: 4px; }
+details summary { cursor: pointer; font-weight: 700; }
+.pars { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; }
+.pars label { display: grid; gap: 2px; font-size: 14px; color: var(--mute); }
+.pars input { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
+.err { background: #fde8e6; color: #8a1f14; border-radius: 10px; padding: 8px 12px; }
+#arInfo { font-weight: 700; }
+#cards { display: none; }
+@media print { @page { size: A4 portrait; margin: 0; }
+  body.printing > *:not(#cards) { display: none !important; } body.printing #cards { display: block; } body { background: #fff; }
+  .card5 { width: 210mm; height: 148mm; overflow: hidden; } .card5:nth-child(2n) { break-after: page; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>الحقل المغناطيسي بالواقع المعزز</h1>
+  <p class="sub">ضع المغناطيس أو الوشيعة على بطاقته، ثم وجّه الكاميرا نحوها : يظهر طيف الحقل المغناطيسي فوق المجسم الحقيقي.</p>
+
+  <div id="start" class="panel">
+    <div class="big">
+      <button class="btn pri" id="bCam">📷 تشغيل الكاميرا (الواقع المعزز)</button>
+      <button class="btn" id="bSim">🧲 وضع المحاكاة (دون كاميرا)</button>
+      <button class="btn" id="bCards">🖨 طباعة البطاقات</button>
+    </div>
+    <div class="row"><span class="hint">أو جرّب على صورة :</span><input type="file" id="fImg" accept="image/*"></div>
+    <div class="err" id="err" hidden></div>
+    <p class="hint">البطاقات : قضيبان مغناطيسيان، مغناطيس على شكل U، وشيعة طويلة، وشيعة مسطحة، سلك مستقيم. اطبعها بالحجم الحقيقي (100٪) على ورق A4، بطاقتان في كل ورقة.</p>
+  </div>
+
+  <div class="stagebox"><canvas id="view" width="10" height="10"></canvas></div>
+  <video id="vid" playsinline muted hidden></video>
+
+  <div id="ctl" class="panel" hidden>
+    <div class="row" id="simbar" hidden>
+      <span class="lab">المجسم :</span>
+      <button class="btn" data-scen="bar">قضيب</button><button class="btn" data-scen="two">قضيبان (تجاذب)</button><button class="btn" data-scen="rep">قضيبان (تنافر)</button>
+      <button class="btn" data-scen="u">مغناطيس U</button><button class="btn" data-scen="sol">وشيعة طويلة</button><button class="btn" data-scen="coil">وشيعة مسطحة</button><button class="btn" data-scen="wire">سلك مستقيم</button>
+      <span class="hint">اسحب المجسم لتحريكه.</span>
+      <button class="btn" id="bRotL" aria-label="تدوير">⟲</button><button class="btn" id="bRotR" aria-label="تدوير">⟳</button><button class="btn" id="bFlip">قلب الأقطاب</button><button class="btn" id="zIn" aria-label="تكبير">＋</button><button class="btn" id="zOut" aria-label="تصغير">－</button>
+    </div>
+    <div class="row" id="arbar" hidden><span id="arInfo"></span></div>
+    <div class="row">
+      <span class="lab">إظهار :</span>
+      <button class="btn" data-opt="lines">خطوط الحقل</button><button class="btn" data-opt="flow">الحركة على الخطوط</button><button class="btn" data-opt="comp">إبر البوصلة</button>
+      <label class="hint">عدد الخطوط <input type="range" id="dens" min=".5" max="2" step=".25" value="1"></label>
+      <label class="hint">حجم الرسم <input type="range" id="size" min="1" max="3" step=".1" value="1.6"></label>
+      <button class="btn" id="bCur" hidden>⇄ عكس جهة التيار I</button>
+    </div>
+    <details><summary>أبعاد المجسمات (cm)</summary>
+      <div class="pars">
+        <label>طول القضيب <input type="number" id="pBarL" step=".5" min="1"></label>
+        <label>طول المغناطيس U <input type="number" id="pUL" step=".5" min="1"></label>
+        <label>المسافة بين فرعي U <input type="number" id="pUg" step=".2" min=".5"></label>
+        <label>طول الوشيعة <input type="number" id="pSolL" step=".5" min="1"></label>
+        <label>نصف قطر الوشيعة <input type="number" id="pSolR" step=".2" min=".3"></label>
+        <label>نصف قطر الوشيعة المسطحة <input type="number" id="pCoilR" step=".2" min=".5"></label>
+      </div>
+      <p class="hint">غيّر الأبعاد لتطابق مجسماتك الحقيقية. عند الطباعة ترسم البطاقات بهذه الأبعاد.</p>
+    </details>
+    <div class="row"><button class="btn" id="bBack">→ البداية</button></div>
+  </div>
+  <p class="hint" style="margin-top:14px">إعداد الأستاذ حني عبد الرحمان · الإصدار 2</p>
+</div>
+<div id="cards"></div>
+<script>
+/* ---- fiducial markers : 7x7 cells, black border, 5x5 data bits (Hamming distance ≥ 7 under rotation) ---- */
+const CODES = [15179338,  29049490,  18782844,  31011361,  15160976,  19709364,  6372054,  6196172,  26974418,  14985179,  3042398,  18075554,  21288702,  1405270,  19979533,  13292922,  24793902,  20654856,  503341,  17729533,  2119463,  29513303,  1009404,  26108985,  15567057,  10948588,  15345444,  13649229,  9698571,  2356309,  28406632,  9761081,  12969242,  566750,  30543657,  12598454,  13335349,  18999920,  25435618,  3959143,  31033328,  31829928,  9727988,  572995,  19865137,  12015165,  4372241,  24358985,  472311,  15268372,  32926105,  21060969,  1931209,  7249276,  32572469,  24669573,  15907029,  3308607,  14298967,  19059256,  19220713,  19795883,  18303238,  15076455];
+function rotCode(c) { let o = 0; for (let r = 0; r < 5; r++) for (let col = 0; col < 5; col++) if ((c >> ((4 - col) * 5 + r)) & 1) o |= 1 << (r * 5 + col); return o; }
+const CODE_ROTS = CODES.map(c => { const r = [c]; for (let i = 0; i < 3; i++) r.push(rotCode(r[r.length - 1])); return r; });
+function markerSVG(id, size) {
+  const c = CODES[id], s = size / 7; let o = '<rect x="0" y="0" width="' + size + '" height="' + size + '" fill="#000"/>';
+  for (let r = 0; r < 5; r++) for (let col = 0; col < 5; col++) if (!((c >> (r * 5 + col)) & 1)) o += '<rect x="' + ((col + 1) * s - .02) + '" y="' + ((r + 1) * s - .02) + '" width="' + (s + .04) + '" height="' + (s + .04) + '" fill="#fff"/>';
+  return o;
+}
+
+/* ================= magnetic field model (object frame : cm, x along the object, y across) ================= */
+const PAR = { bar: { L: 8, w: 1.6 }, u: { L: 6, gap: 2.4, w: 1.2 }, sol: { L: 12, R: 2, n: 14 }, coil: { R: 3.5 } };
+const KIND = { 0: 'bar', 1: 'bar', 2: 'u', 3: 'sol', 4: 'coil', 5: 'wire' };
+const NAME = { bar: 'قضيب مغناطيسي', u: 'مغناطيس على شكل U', sol: 'وشيعة طويلة', coil: 'وشيعة مسطحة', wire: 'سلك مستقيم' };
+const CARD_OFF = 1.5, MK_CM = 4;               // object centre is 1.5 marker sides above the marker centre ; marker side 4 cm
+
+/* charges (magnets), current loops (coils) and bodies of one object placed at (x, y, th) */
+function build(o) {
+  const c = Math.cos(o.th), s = Math.sin(o.th), W = (x, y) => [o.x + x * c - y * s, o.y + x * s + y * c];
+  const B = { o, q: [], loops: [], rects: [], wire: null, faces: [] };
+  const face = (x, y0, y1, sg, nx) => { const k = 5; for (let i = 0; i < k; i++) { const y = y0 + (y1 - y0) * (i + .5) / k; B.q.push([...W(x, y), sg / k]); }
+    B.faces.push({ c: W(x, (y0 + y1) / 2), n: [nx * c, nx * s], sg, half: (y1 - y0) / 2 }); };
+  if (o.k === 'bar') { const { L, w } = PAR.bar; face(L / 2, -w / 2, w / 2, 1, 1); face(-L / 2, -w / 2, w / 2, -1, -1); B.rects.push([-L / 2, -w / 2, L / 2, w / 2]); }
+  if (o.k === 'u') { const { L, gap, w } = PAR.u; face(L / 2, gap / 2, gap / 2 + w, 1, 1); face(L / 2, -gap / 2 - w, -gap / 2, -1, 1);
+    B.rects.push([-L / 2, gap / 2, L / 2, gap / 2 + w], [-L / 2, -gap / 2 - w, L / 2, -gap / 2], [-L / 2, -gap / 2 - w, -L / 2 + w, gap / 2 + w]); }
+  if (o.k === 'sol' || o.k === 'coil') { const n = o.k === 'sol' ? PAR.sol.n : 1, L = o.k === 'sol' ? PAR.sol.L : 0, R = o.k === 'sol' ? PAR.sol.R : PAR.coil.R, g = (o.k === 'sol' ? 1 : 6) * o.I;
+    for (let k = 0; k < n; k++) B.loops.push({ x: n > 1 ? -L / 2 + L * (k + .5) / n : 0, R, g }); }
+  if (o.k === 'wire') B.wire = { p: W(0, 0), I: o.I };
+  B.W = W; B.c = c; B.s = s; return B;
+}
+const NSEG = 20, CS = Array.from({ length: NSEG }, (_, i) => [Math.cos(2 * Math.PI * (i + .5) / NSEG), Math.sin(2 * Math.PI * (i + .5) / NSEG)]);
+function field(objs, x, y) { let bx = 0, by = 0;
+  for (const B of objs) {
+    for (const [qx, qy, q] of B.q) { const dx = x - qx, dy = y - qy, r2 = dx * dx + dy * dy + .002, r3 = r2 * Math.sqrt(r2); bx += q * dx / r3; by += q * dy / r3; }
+    if (B.loops.length) { const o = B.o, dx0 = x - o.x, dy0 = y - o.y, lx = dx0 * B.c + dy0 * B.s, ly = -dx0 * B.s + dy0 * B.c; let ax = 0, ay = 0;
+      for (const lp of B.loops) { const dl = 2 * Math.PI * lp.R / NSEG;
+        for (const [cf, sf] of CS) { // loop point (lp.x, R cos, R sin), dl along (0, -sin, cos)
+          const rx = lx - lp.x, ry = ly - lp.R * cf, rz = -lp.R * sf, r2 = rx * rx + ry * ry + rz * rz + .0004, r3 = r2 * Math.sqrt(r2);
+          const lyv = -sf * dl, lzv = cf * dl;            // dl × r
+          ax += lp.g * (lyv * rz - lzv * ry) / r3 * .08; ay += lp.g * (lzv * rx) / r3 * .08; } }
+      bx += ax * B.c - ay * B.s; by += ax * B.s + ay * B.c; }
+    if (B.wire) { const dx = x - B.wire.p[0], dy = y - B.wire.p[1], r2 = dx * dx + dy * dy + .01; bx += -B.wire.I * dy / r2 * .4; by += B.wire.I * dx / r2 * .4; }
+  }
+  return [bx, by]; }
+const inBody = (objs, x, y) => objs.some(B => { if (!B.rects.length) return false; const dx = x - B.o.x, dy = y - B.o.y, lx = dx * B.c + dy * B.s, ly = -dx * B.s + dy * B.c;
+  return B.rects.some(([a, b, c, d]) => lx > a && lx < c && ly > b && ly < d); });
+
+/* field line from p0 ; dir = +1 along B, -1 against it. ends : 'box', 'body', 'loop', 'max' */
+function trace(objs, p0, dir, box, ds = .12) {
+  const pts = [p0.slice()]; let [x, y] = p0, end = 'max', len = 0;
+  const unit = (x, y) => { const [bx, by] = field(objs, x, y), m = Math.hypot(bx, by); return m < 1e-9 ? null : [dir * bx / m, dir * by / m]; };
+  for (let i = 0; i < 2200; i++) {
+    const u1 = unit(x, y); if (!u1) break; const u2 = unit(x + u1[0] * ds / 2, y + u1[1] * ds / 2); if (!u2) break;
+    x += u2[0] * ds; y += u2[1] * ds; len += ds; pts.push([x, y]);
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) { end = 'box'; break; }
+    if (inBody(objs, x, y)) { end = 'body'; break; }
+    if (objs.some(B => B.wire && Math.hypot(x - B.wire.p[0], y - B.wire.p[1]) < .25)) { end = 'body'; break; }
+    if (len > 1.5 && Math.hypot(x - p0[0], y - p0[1]) < ds * 1.1) { end = 'loop'; pts.push(p0.slice()); break; }
+  }
+  return { pts, end };
+}
+function fieldLines(objs, box, dens) {
+  const L = [], add = (pts) => { if (pts.length > 4) L.push(pts); };
+  const k = Math.max(5, Math.round(9 * dens));
+  objs.forEach(B => B.faces.forEach(f => { for (let i = 0; i < k; i++) {
+    const a = -1.35 + 2.7 * (i + .5) / k, n = [f.n[0] * Math.cos(a) - f.n[1] * Math.sin(a), f.n[0] * Math.sin(a) + f.n[1] * Math.cos(a)], t = [-f.n[1], f.n[0]];
+    const off = Math.sin(a) * f.half * .9, p0 = [f.c[0] + t[0] * off + n[0] * .3, f.c[1] + t[1] * off + n[1] * .3];
+    if (inBody(objs, ...p0)) continue;
+    if (f.sg > 0) add(trace(objs, p0, 1, box).pts);
+    else { const r = trace(objs, p0, -1, box); if (r.end !== 'body') add(r.pts.reverse()); } } }));
+  objs.forEach(B => { if (!B.loops.length) return; const R = B.loops[0].R, m = Math.max(5, Math.round(7 * dens));
+    const mm = B.loops.length === 1 ? m + 4 : m; for (let i = 0; i < mm; i++) { const ly = -R * .88 + 2 * R * .88 * i / (mm - 1), p0 = B.W(0, ly);
+      const f = trace(objs, p0, 1, box); if (f.end === 'loop') { add(f.pts); continue; }
+      const b = trace(objs, p0, -1, box); add(b.pts.reverse().concat(f.pts.slice(1))); } });
+  objs.forEach(B => { if (!B.wire) return; [.7, 1.4, 2.3, 3.4, 4.8, 6.6, 9].forEach(r => { const pts = [];
+    for (let i = 0; i <= 90; i++) { const a = B.wire.I * 2 * Math.PI * i / 90; pts.push([B.wire.p[0] + r * Math.cos(a), B.wire.p[1] + r * Math.sin(a)]); } L.push(pts); }); });
+  return L;
+}
+function compasses(objs, box, step) { const C = [];
+  for (let x = box[0] + step / 2; x < box[2]; x += step) for (let y = box[1] + step / 2; y < box[3]; y += step) {
+    if (inBody(objs, x, y) || objs.some(B => B.wire && Math.hypot(x - B.wire.p[0], y - B.wire.p[1]) < .5)) continue;
+    const [bx, by] = field(objs, x, y), m = Math.hypot(bx, by); if (m < 1e-9) continue; C.push([x, y, bx / m, by / m]); }
+  return C; }
+
+/* ================= drawing (map : world cm -> screen px) ================= */
+const COL = { line: '#2f6fd6', flow: '#9cc6ff', N: '#d33a2c', S: '#2b62c9' };
+function drawScene(g, map, scene, t, opt, ar) {
+  const { objs, lines, comp } = scene, px = (p) => map(p[0], p[1]);
+  const sc = Math.hypot(...sub2(map(1, 0), map(0, 0))) || 20, Z = opt.size || 1.6, D = opt.dpr || 1;   // px per cm (local) ; drawing size ; device pixels
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (opt.lines) lines.forEach(L => { const P = L.map(px);
+    g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.strokeStyle = ar ? 'rgba(255,255,255,.6)' : 'rgba(47,111,214,.3)'; g.lineWidth = (ar ? 5 : 3.4) * Z * D; g.stroke();
+    g.strokeStyle = COL.line; g.lineWidth = (ar ? 2.6 : 2) * Z * D; g.stroke();
+    if (opt.flow) { g.setLineDash([sc * .25, sc * .75]); g.lineDashOffset = -t * sc * 1.6; g.strokeStyle = ar ? '#fff' : '#0b3a8c'; g.lineWidth = (ar ? 3.2 : 2.6) * Z * D; g.stroke(); g.setLineDash([]); }
+    // arrows every ~4 cm
+    let acc = 2;
+    for (let i = 1; i < L.length; i++) { acc += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (acc < 4) continue; acc = 0;
+      const a = P[i - 1], b = P[i], an = Math.atan2(b[1] - a[1], b[0] - a[0]), z = Math.max(6 * D, sc * .3) * Z;
+      g.fillStyle = COL.line; g.beginPath(); g.moveTo(b[0] + Math.cos(an) * z, b[1] + Math.sin(an) * z); g.lineTo(b[0] + Math.cos(an + 2.5) * z, b[1] + Math.sin(an + 2.5) * z); g.lineTo(b[0] + Math.cos(an - 2.5) * z, b[1] + Math.sin(an - 2.5) * z); g.closePath(); g.fill(); } });
+  if (opt.comp) comp.forEach(([x, y, ux, uy]) => { const h = .42, a = px([x - ux * h, y - uy * h]), b = px([x + ux * h, y + uy * h]), m = px([x, y]);
+    g.lineWidth = Math.max(2.5 * D, sc * .13) * Z; g.strokeStyle = '#8c95a3'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(m[0], m[1]); g.stroke();
+    g.strokeStyle = COL.N; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = '#333'; g.beginPath(); g.arc(m[0], m[1], 1.8, 0, 7); g.fill(); });
+  objs.forEach(B => drawObj(g, map, B, ar, sc, Z * D));
+  g.restore();
+}
+const sub2 = (a, b) => [a[0] - b[0], a[1] - b[1]];
+function poly(g, map, B, pts, fill, stroke, lw) { g.beginPath(); pts.forEach(([x, y], i) => { const p = map(...B.W(x, y)); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 1.5; g.stroke(); } }
+function label(g, p, txt, col, size) { g.font = `700 ${size}px "Times New Roman", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(txt, p[0], p[1]); g.fillStyle = col; g.fillText(txt, p[0], p[1]); }
+function curSym(g, p, out, r) { g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 1.6; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); g.stroke();
+  if (out) { g.fillStyle = '#111'; g.beginPath(); g.arc(p[0], p[1], r * .3, 0, 7); g.fill(); } else { const k = r * .62; g.beginPath(); g.moveTo(p[0] - k, p[1] - k); g.lineTo(p[0] + k, p[1] + k); g.moveTo(p[0] + k, p[1] - k); g.lineTo(p[0] - k, p[1] + k); g.stroke(); } }
+function drawObj(g, map, B, ar, sc, Z = 1) {
+  const o = B.o, fs = Math.max(14 * Z, sc * .75), al = ar ? .28 : 1;
+  if (o.k === 'bar') { const { L, w } = PAR.bar;
+    poly(g, map, B, [[0, -w / 2], [L / 2, -w / 2], [L / 2, w / 2], [0, w / 2]], ar ? null : COL.N, ar ? 'rgba(211,58,44,.9)' : '#222', ar ? 2.5 : 1.2);
+    poly(g, map, B, [[-L / 2, -w / 2], [0, -w / 2], [0, w / 2], [-L / 2, w / 2]], ar ? null : COL.S, ar ? 'rgba(43,98,201,.9)' : '#222', ar ? 2.5 : 1.2);
+    label(g, map(...B.W(L / 2 - .8, 0)), 'N', ar ? COL.N : '#fff', fs); label(g, map(...B.W(-L / 2 + .8, 0)), 'S', ar ? COL.S : '#fff', fs); }
+  if (o.k === 'u') { const { L, gap, w } = PAR.u, Y = gap / 2 + w;
+    const U = [[L / 2, gap / 2], [L / 2, Y], [-L / 2, Y], [-L / 2, -Y], [L / 2, -Y], [L / 2, -gap / 2], [-L / 2 + w, -gap / 2], [-L / 2 + w, gap / 2]];
+    poly(g, map, B, U, ar ? null : '#9aa3ad', ar ? 'rgba(30,30,30,.7)' : '#222', ar ? 2 : 1.2);
+    poly(g, map, B, [[L / 2 - 1.4, gap / 2], [L / 2, gap / 2], [L / 2, Y], [L / 2 - 1.4, Y]], ar ? null : COL.N, ar ? COL.N : '#222', ar ? 2.5 : 1);
+    poly(g, map, B, [[L / 2 - 1.4, -Y], [L / 2, -Y], [L / 2, -gap / 2], [L / 2 - 1.4, -gap / 2]], ar ? null : COL.S, ar ? COL.S : '#222', ar ? 2.5 : 1);
+    label(g, map(...B.W(L / 2 + .7, gap / 2 + w / 2)), 'N', COL.N, fs); label(g, map(...B.W(L / 2 + .7, -gap / 2 - w / 2)), 'S', COL.S, fs); }
+  if (o.k === 'sol' || o.k === 'coil') { const sol = o.k === 'sol', R = sol ? PAR.sol.R : PAR.coil.R, L = sol ? PAR.sol.L : .5;
+    if (!ar) poly(g, map, B, [[-L / 2, -R], [L / 2, -R], [L / 2, R], [-L / 2, R]], sol ? 'rgba(200,140,60,.18)' : null, '#b07a2a', 1.2);
+    const n = sol ? PAR.sol.n : 1, r = Math.max(5 * Z, sc * .22);
+    for (let k = 0; k < n; k++) { const x = n > 1 ? -L / 2 + L * (k + .5) / n : 0; curSym(g, map(...B.W(x, R)), o.I > 0, r); curSym(g, map(...B.W(x, -R)), o.I < 0, r); }
+    const nx = (sol ? L / 2 : 0) + 1.3 * (sol ? 1 : 1.6);   // N face is where B leaves the coil (+x when I > 0)
+    label(g, map(...B.W(o.I > 0 ? nx : -nx, R + 1.1)), o.I > 0 ? 'N' : 'S', o.I > 0 ? COL.N : COL.S, fs);
+    label(g, map(...B.W(o.I > 0 ? -nx : nx, R + 1.1)), o.I > 0 ? 'S' : 'N', o.I > 0 ? COL.S : COL.N, fs);
+    label(g, map(...B.W(0, -R - 1.2)), 'I', '#111', fs * .9); }
+  if (o.k === 'wire') { curSym(g, map(...B.W(0, 0)), o.I > 0, Math.max(8 * Z, sc * .4)); label(g, map(...B.W(1.1, 1.1)), 'I', '#111', fs * .9); }
+}
+
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const view = $('view'), vg = view.getContext('2d'), vid = $('vid');
+const OPT = { lines: true, flow: true, comp: false, dens: 1, size: 1.6, dpr: 1 };
+let MODE = null;                                         // 'ar' | 'sim'
+
+/* ---------- options ---------- */
+document.querySelectorAll('[data-opt]').forEach(b => { b.classList.toggle('on', !!OPT[b.dataset.opt]); b.onclick = () => { OPT[b.dataset.opt] = !OPT[b.dataset.opt]; b.classList.toggle('on', OPT[b.dataset.opt]); dirty(); }; });
+$('dens').oninput = (e) => { OPT.dens = +e.target.value; dirty(); }; $('size').oninput = (e) => { OPT.size = +e.target.value; };
+$('zIn').onclick = () => { ZOOM = Math.min(3, ZOOM * 1.25); fit(); }; $('zOut').onclick = () => { ZOOM = Math.max(.5, ZOOM / 1.25); fit(); };
+[['pBarL', 'bar', 'L'], ['pUL', 'u', 'L'], ['pUg', 'u', 'gap'], ['pSolL', 'sol', 'L'], ['pSolR', 'sol', 'R'], ['pCoilR', 'coil', 'R']].forEach(([id, k, f]) => {
+  $(id).value = PAR[k][f]; $(id).oninput = (e) => { const v = +e.target.value; if (v > 0) { PAR[k][f] = v; dirty(); } }; });
+let IDIR = 1; $('bCur').onclick = () => { IDIR = -IDIR; SIM.forEach(o => o.I = -o.I); dirty(); };
+
+/* ---------- scene cache ---------- */
+let SCN = null, SIG = '', lastBuild = 0;
+const dirty = () => { SIG = ''; };
+function scene(list, box) {   // list : [{k, x, y, th, I}]
+  const sig = JSON.stringify([list.map(o => [o.k, +o.x.toFixed(1), +o.y.toFixed(1), +o.th.toFixed(2), o.I]), box.map(v => Math.round(v)), OPT.dens, OPT.comp, PAR]);
+  const now = performance.now();
+  if (sig !== SIG && (!SCN || now - lastBuild > 180 || MODE === 'sim')) { SIG = sig; lastBuild = now;
+    const objs = list.map(build); SCN = { objs, lines: OPT.lines ? fieldLines(objs, box, OPT.dens) : [], comp: OPT.comp ? compasses(objs, box, 1.4) : [] }; }
+  return SCN; }
+
+/* ================= simulation mode (no camera) ================= */
+let SIM = [], SCALE = 30, ZOOM = 1, drag = null;
+const SCEN = {
+  bar: () => [{ k: 'bar', x: 0, y: 0, th: 0, I: 1 }],
+  two: () => [{ k: 'bar', x: -6, y: 0, th: 0, I: 1 }, { k: 'bar', x: 6, y: 0, th: 0, I: 1 }],
+  rep: () => [{ k: 'bar', x: -6, y: 0, th: 0, I: 1 }, { k: 'bar', x: 6, y: 0, th: Math.PI, I: 1 }],
+  u: () => [{ k: 'u', x: 0, y: 0, th: 0, I: 1 }],
+  sol: () => [{ k: 'sol', x: 0, y: 0, th: 0, I: IDIR }],
+  coil: () => [{ k: 'coil', x: 0, y: 0, th: 0, I: IDIR }],
+  wire: () => [{ k: 'wire', x: 0, y: 0, th: 0, I: IDIR }] };
+function startSim() { MODE = 'sim'; $('start').hidden = true; $('simbar').hidden = false; $('arbar').hidden = true; $('ctl').hidden = false; setScen('bar'); fit(); requestAnimationFrame(loop); }
+function setScen(k) { SIM = SCEN[k](); document.querySelectorAll('[data-scen]').forEach(b => b.classList.toggle('on', b.dataset.scen === k)); curBtn(); dirty(); }
+document.querySelectorAll('[data-scen]').forEach(b => b.onclick = () => setScen(b.dataset.scen));
+const curBtn = () => { const l = MODE === 'sim' ? SIM : arList(); $('bCur').hidden = !l.some(o => o.I !== undefined && (o.k === 'sol' || o.k === 'coil' || o.k === 'wire')); };
+const simMap = (x, y) => [view.width / 2 + x * SCALE, view.height / 2 - y * SCALE];
+const simInv = (px, py) => [(px - view.width / 2) / SCALE, (view.height / 2 - py) / SCALE];
+function evPt(e) { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]; }
+view.addEventListener('pointerdown', (e) => { if (MODE !== 'sim') return; const [wx, wy] = simInv(...evPt(e));
+  let best = null, bd = 3; SIM.forEach(o => { const d = Math.hypot(o.x - wx, o.y - wy); if (d < bd) { bd = d; best = o; } });
+  if (best) { drag = { o: best, dx: best.x - wx, dy: best.y - wy }; SEL = best; view.setPointerCapture(e.pointerId); } });
+view.addEventListener('pointermove', (e) => { if (!drag) return; const [wx, wy] = simInv(...evPt(e)); drag.o.x = wx + drag.dx; drag.o.y = wy + drag.dy; dirty(); });
+view.addEventListener('pointerup', () => { drag = null; });
+let SEL = null;
+$('bRotL').onclick = () => { const o = SEL || SIM[SIM.length - 1]; if (o) { o.th += Math.PI / 12; dirty(); } };
+$('bRotR').onclick = () => { const o = SEL || SIM[SIM.length - 1]; if (o) { o.th -= Math.PI / 12; dirty(); } };
+$('bFlip').onclick = () => { const o = SEL || SIM[SIM.length - 1]; if (o) { o.th += Math.PI; dirty(); } };
+
+/* ================= AR mode ================= */
+const PW = 960;
+const proc = document.createElement('canvas'), pg = proc.getContext('2d', { willReadFrequently: true });
+let source = null, srcW = 0, srcH = 0, PH = 0;
+$('bCam').onclick = async () => {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    vid.srcObject = st; await vid.play(); source = vid; srcW = vid.videoWidth; srcH = vid.videoHeight; startAR();
+  } catch (e) { $('err').hidden = false;
+    $('err').innerHTML = 'تعذر تشغيل الكاميرا : ' + (window.top !== window ? 'الصفحة مفتوحة داخل إطار يمنع الكاميرا. افتح الملف مباشرة في متصفح الهاتف (Chrome).' : 'اسمح للمتصفح باستعمال الكاميرا، و افتح الصفحة عبر https أو كملف محلي.'); }
+};
+$('fImg').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { source = im; srcW = im.naturalWidth; srcH = im.naturalHeight; startAR(); }; im.src = URL.createObjectURL(f); };
+function startAR() { MODE = 'ar'; $('start').hidden = true; $('simbar').hidden = true; $('arbar').hidden = false; $('ctl').hidden = false; PH = Math.round(PW * srcH / srcW); proc.width = PW; proc.height = PH; fit(); requestAnimationFrame(loop); }
+$('bSim').onclick = startSim;
+$('bBack').onclick = () => location.reload();
+function fit() { const box = view.parentElement, w = box.clientWidth, dpr = Math.min(2, window.devicePixelRatio || 1);
+  let h; if (MODE === 'ar') h = Math.min(w * srcH / srcW, innerHeight * .86); else h = Math.min(w * .75, innerHeight * .8);
+  const ww = MODE === 'ar' ? h * srcW / srcH : w; view.style.width = ww + 'px'; view.style.height = h + 'px'; view.width = Math.round(ww * dpr); view.height = Math.round(h * dpr);
+  OPT.dpr = dpr; SCALE = Math.min(view.width / 24, view.height / 16) * ZOOM; dirty(); }
+window.addEventListener('resize', fit);
+
+/* ---------- linear algebra ---------- */
+function solve(A, b) { const n = b.length; const M = A.map((r, i) => r.concat([b[i]]));
+  for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]];
+    if (Math.abs(M[i][i]) < 1e-12) return null; for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; } }
+  return M.map((r, i) => r[n] / r[i]); }
+function homography(src, dst) {   // 3x3, h33 = 1
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  const h = solve(A, b); return h ? h.concat([1]) : null; }
+const hApply = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+
+/* ---------- detection ---------- */
+let gray = null, dark = null, labels = null, stack = null, integ = null, smallMiss = 0, smallSeen = 0;
+function detect() {
+  const W = PW, Hh = PH, N = W * Hh;
+  if (!gray || gray.length !== N) { gray = new Uint8Array(N); dark = new Uint8Array(N); labels = new Int32Array(N); stack = new Int32Array(N); integ = new Float64Array((W + 1) * (Hh + 1)); }
+  const d = pg.getImageData(0, 0, W, Hh).data;
+  for (let i = 0, j = 0; i < N; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  for (let y = 0; y < Hh; y++) { let row = 0; for (let x = 0; x < W; x++) { row += gray[y * W + x]; integ[(y + 1) * (W + 1) + x + 1] = integ[y * (W + 1) + x + 1] + row; } }
+  const r = Math.max(8, Math.round(W / 36));
+  for (let y = 0; y < Hh; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(Hh, y + r + 1);
+    for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      const s = integ[y1 * (W + 1) + x1] - integ[y0 * (W + 1) + x1] - integ[y1 * (W + 1) + x0] + integ[y0 * (W + 1) + x0];
+      dark[y * W + x] = gray[y * W + x] * (x1 - x0) * (y1 - y0) < s - 12 * (x1 - x0) * (y1 - y0) ? 1 : 0; } }
+  labels.fill(0); let lab = 0; const found = []; let miss = 0;
+  for (let i = 0; i < N; i++) {
+    if (!dark[i] || labels[i]) continue;
+    lab++; let sp = 0; stack[sp++] = i; labels[i] = lab; let area = 0, mnx = W, mny = Hh, mxx = 0, mxy = 0; const bnd = [];
+    while (sp) { const p = stack[--sp], x = p % W, y = (p / W) | 0; area++;
+      if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
+      let edge = false;
+      if (x > 0) { const q = p - 1; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (x < W - 1) { const q = p + 1; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (y > 0) { const q = p - W; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (y < Hh - 1) { const q = p + W; if (dark[q]) { if (!labels[q]) { labels[q] = lab; stack[sp++] = q; } } else edge = true; } else edge = true;
+      if (edge) bnd.push(x, y); }
+    const bw = mxx - mnx + 1, bh = mxy - mny + 1;
+    if (area < 150 || bw < 14 || bh < 14 || area > N * .4 || area / (bw * bh) < .25) continue;
+    const q = quadOf(bnd); if (!q) continue;
+    const m = decode(q); if (m) found.push(m);
+    else { const sd = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (sd < 42 && area / (bw * bh) > .45) miss++; }
+  }
+  smallMiss = miss; return found;
+}
+function hull(pts) {   // pts : flat [x,y,...] -> array of [x,y] (monotone chain)
+  const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  up.pop(); lo.pop(); return lo.concat(up);
+}
+const polyArea = (q) => { let a = 0; for (let i = 0; i < q.length; i++) { const p = q[i], n = q[(i + 1) % q.length]; a += p[0] * n[1] - n[0] * p[1]; } return a / 2; };
+function quadOf(bnd) {
+  const h = hull(bnd); if (h.length < 4) return null;
+  const cx = h.reduce((s, p) => s + p[0], 0) / h.length, cy = h.reduce((s, p) => s + p[1], 0) / h.length;
+  const far = (from) => h.reduce((b, p) => { const dd = (p[0] - from[0]) ** 2 + (p[1] - from[1]) ** 2; return dd > b[1] ? [p, dd] : b; }, [null, -1])[0];
+  const p0 = far([cx, cy]), p1 = far(p0);
+  const sd = (p) => ((p1[0] - p0[0]) * (p[1] - p0[1]) - (p1[1] - p0[1]) * (p[0] - p0[0]));
+  let p2 = null, p3 = null, s2 = 0, s3 = 0; h.forEach(p => { const s = sd(p); if (s > s2) { s2 = s; p2 = p; } if (s < s3) { s3 = s; p3 = p; } });
+  if (!p2 || !p3) return null;
+  let q = [p0, p2, p1, p3];
+  const ha = Math.abs(polyArea(h)), qa = polyArea(q);
+  if (Math.abs(qa) < .86 * ha || Math.abs(qa) < 200) return null;
+  if (qa < 0) q = [p0, p3, p1, p2];                  // clockwise on screen (y down)
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return null; }
+  return refine(q, bnd, cx, cy);
+}
+/* corners from straight lines fitted to each side's edge pixels (much steadier than hull extremes) */
+function refine(q, bnd, cx, cy) {
+  const L = [];
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, tol = Math.max(1.6, len * .035);
+    let n = 0, sx = 0, sy = 0; const P = [];
+    for (let k = 0; k < bnd.length; k += 2) { const px = bnd[k] - a[0], py = bnd[k + 1] - a[1], t = px * ux + py * uy, d = Math.abs(px * uy - py * ux);
+      if (d < tol && t > len * .12 && t < len * .88) { P.push(bnd[k], bnd[k + 1]); sx += bnd[k]; sy += bnd[k + 1]; n++; } }
+    if (n < 6) { L.push(null); continue; }
+    const mx = sx / n, my = sy / n; let xx = 0, xy = 0, yy = 0;
+    for (let k = 0; k < P.length; k += 2) { const ex = P[k] - mx, ey = P[k + 1] - my; xx += ex * ex; xy += ex * ey; yy += ey * ey; }
+    const th = .5 * Math.atan2(2 * xy, xx - yy), vx = Math.cos(th), vy = Math.sin(th);
+    let nx = -vy, ny = vx; if ((cx - mx) * nx + (cy - my) * ny > 0) { nx = -nx; ny = -ny; }   // normal pointing outwards
+    L.push({ p: [mx + nx * .5, my + ny * .5], v: [vx, vy] }); }
+  const out = [];
+  for (let i = 0; i < 4; i++) { const A = L[(i + 3) % 4], B = L[i];
+    if (!A || !B) { const p = q[i]; out.push([p[0] + (p[0] - cx > 0 ? .5 : -.5), p[1] + (p[1] - cy > 0 ? .5 : -.5)]); continue; }
+    const det = A.v[0] * B.v[1] - A.v[1] * B.v[0]; if (Math.abs(det) < .2) { out.push(q[i]); continue; }
+    const t = ((B.p[0] - A.p[0]) * B.v[1] - (B.p[1] - A.p[1]) * B.v[0]) / det, P = [A.p[0] + A.v[0] * t, A.p[1] + A.v[1] * t];
+    out.push(Math.hypot(P[0] - q[i][0], P[1] - q[i][1]) < 6 ? P : q[i]); }
+  return out;
+}
+function sampleGray(x, y) { const W = PW; x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(PH - 1.001, y));
+  const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * W + x0;
+  return gray[i] * (1 - fx) * (1 - fy) + gray[i + 1] * fx * (1 - fy) + gray[i + W] * (1 - fx) * fy + gray[i + W + 1] * fx * fy; }
+const pop = (v) => { let c = 0; while (v) { v &= v - 1; c++; } return c; };
+function decode(q) {
+  const h = homography([[0, 0], [1, 0], [1, 1], [0, 1]], q); if (!h) return null;
+  const cell = [];
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) { let s = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const [x, y] = hApply(h, (c + .5 + a * .22) / 7, (r + .5 + b * .22) / 7); s += sampleGray(x, y); }
+    cell.push(s / 9); }
+  const border = [], inner = [];
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) (r === 0 || c === 0 || r === 6 || c === 6 ? border : inner).push(cell[r * 7 + c]);
+  const bm = border.reduce((a, b) => a + b, 0) / border.length, imx = Math.max(...inner);
+  if (imx - bm < 35) return null;
+  const t = (bm + imx) / 2;
+  if (border.filter(v => v < t).length < 20) return null;
+  let code = 0; for (let r = 1; r < 6; r++) for (let c = 1; c < 6; c++) if (cell[r * 7 + c] < t) code |= 1 << ((r - 1) * 5 + (c - 1));
+  let best = null;
+  CODE_ROTS.forEach((R, id) => R.forEach((cd, rq) => { const dd = pop(code ^ cd); if (!best || dd < best.d) best = { id, rq, d: dd }; }));
+  if (!best || best.d > 3) return null;
+  const canon = [0, 1, 2, 3].map(k => q[(k + best.rq) % 4]);
+  return { id: best.id, q: canon };
+}
+
+
+
+/* tracking : smoothed corners of each marker */
+const TR = new Map();
+function track(found, now) {
+  found.forEach(m => { if (KIND[m.id] === undefined) return; const o = TR.get(m.id); let q = m.q;
+    if (o && now - o.seen < 900) { const side = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); const jump = Math.max(...q.map((p, i) => Math.hypot(p[0] - o.q[i][0], p[1] - o.q[i][1])));
+      if (jump < side * .25) q = q.map((p, i) => [o.q[i][0] * .6 + p[0] * .4, o.q[i][1] * .6 + p[1] * .4]); }
+    const H = homography([[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]], q); if (H) TR.set(m.id, { q, seen: now, H }); });
+  for (const [id, o] of TR) if (now - o.seen > 900) TR.delete(id); }
+function inv3(h) { const [a, b, c, d, e, f, g, k, i] = h, A = e * i - f * k, B = -(d * i - f * g), C = d * k - e * g, det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null;
+  return [A / det, -(b * i - c * k) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * k - b * g) / det, (a * e - b * d) / det]; }
+// object frame (cm) <-> marker plane units
+const o2m = (x, y) => [x / MK_CM, CARD_OFF + y / MK_CM], m2o = (u, v) => [u * MK_CM, (v - CARD_OFF) * MK_CM];
+let REF = null;
+function arList() { const ids = [...TR.keys()].sort((a, b) => a - b); if (!ids.length) { REF = null; return []; }
+  if (REF === null || !TR.has(REF)) REF = ids[0];
+  const Hr = TR.get(REF).H, Hi = inv3(Hr); if (!Hi) return [];
+  return ids.map(id => { const k = KIND[id], I = (k === 'sol' || k === 'coil' || k === 'wire') ? IDIR : 1;
+    if (id === REF) return { id, k, x: 0, y: 0, th: 0, I };
+    const H = TR.get(id).H, toW = (x, y) => { const im = hApply(H, ...o2m(x, y)), m = hApply(Hi, ...im); return m2o(...m); };
+    const p0 = toW(0, 0), p1 = toW(2, 0); return { id, k, x: p0[0], y: p0[1], th: Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), I }; }); }
+
+/* ================= main loop ================= */
+let K = 1;
+function loop(now) {
+  const t = now / 1000;
+  if (MODE === 'sim') {
+    vg.fillStyle = getComputedStyle(document.body).getPropertyValue('--paper') || '#fbfaf6'; vg.fillRect(0, 0, view.width, view.height);
+    vg.strokeStyle = 'rgba(120,120,120,.12)'; vg.lineWidth = 1; for (let x = (view.width / 2) % SCALE; x < view.width; x += SCALE) { vg.beginPath(); vg.moveTo(x, 0); vg.lineTo(x, view.height); vg.stroke(); }
+    for (let y = (view.height / 2) % SCALE; y < view.height; y += SCALE) { vg.beginPath(); vg.moveTo(0, y); vg.lineTo(view.width, y); vg.stroke(); }
+    const [x0, y1] = simInv(0, 0), [x1, y0] = simInv(view.width, view.height);
+    drawScene(vg, simMap, scene(SIM, [x0 - 1, y0 - 1, x1 + 1, y1 + 1]), t, OPT, false);
+    vg.font = '600 13px system-ui'; vg.fillStyle = '#6b7280'; vg.textAlign = 'left'; vg.direction = 'ltr'; vg.fillText('1 cm', 12, view.height - 12); vg.fillRect(12, view.height - 30, SCALE, 3);
+  } else if (MODE === 'ar') {
+    if (source === vid && vid.readyState < 2) { requestAnimationFrame(loop); return; }
+    pg.drawImage(source, 0, 0, PW, PH); track(detect(), now); K = view.width / PW;
+    vg.drawImage(source, 0, 0, view.width, view.height);
+    const list = arList(); curBtn();
+    if (list.length) { const Hr = TR.get(REF).H, map = (x, y) => { const p = hApply(Hr, ...o2m(x, y)); return [p[0] * K, p[1] * K]; };
+      const xs = list.map(o => o.x), ys = list.map(o => o.y), box = [Math.min(...xs) - 13, Math.min(...ys) - 10, Math.max(...xs) + 13, Math.max(...ys) + 10];
+      drawScene(vg, map, scene(list, box), t, OPT, true);
+      $('arInfo').textContent = list.map(o => NAME[o.k]).join(' + '); }
+    else $('arInfo').textContent = 'وجّه الكاميرا نحو بطاقة : يجب أن يظهر الرمز المربع كاملا.';
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ================= printable cards ================= */
+function cardSVG(id) {
+  const k = KIND[id], cx = 105, cy = 58, mm = 10;                    // object centre on the card (mm) ; 1 cm = 10 mm
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 148" width="210mm" height="148mm" style="direction:ltr;display:block">`;
+  s += `<rect x=".5" y=".5" width="209" height="147" rx="4" fill="#fff" stroke="#999" stroke-width=".4" stroke-dasharray="3 2"/>`;
+  const T = (x, y, t, sz, col = '#111', w = 700) => `<text x="${x}" y="${y}" font-size="${sz}" font-family="'Simplified Arabic','Noto Naskh Arabic',serif" font-weight="${w}" fill="${col}" text-anchor="middle" direction="rtl">${t}</text>`;
+  const L = (x, y, t, sz, col) => `<text x="${x}" y="${y}" font-size="${sz}" font-family="'Times New Roman',serif" font-weight="700" fill="${col}" text-anchor="middle">${t}</text>`;
+  s += T(105, 12, NAME[k] + (k === 'bar' ? ' ' + (id + 1) : ''), 7);
+  const hint = { bar: 'ضع المغناطيس على الشكل : القطب الشمالي N جهة اليمين', u: 'ضع المغناطيس على الشكل : الفرعان نحو اليمين، و القطب N في الأعلى', sol: 'ضع الوشيعة على الشكل : محورها على الخط المتقطع', coil: 'ضع الوشيعة قائمة على الخط : محورها عمودي عليه', wire: 'اثقب البطاقة في المركز و مرّر السلك عموديا' }[k];
+  s += T(105, 20, hint, 4.2, '#444', 400);
+  if (k === 'bar') { const L2 = PAR.bar.L * mm / 2, w = PAR.bar.w * mm / 2;
+    s += `<rect x="${cx}" y="${cy - w}" width="${L2}" height="${2 * w}" fill="#f6d3cf" stroke="#d33a2c" stroke-width=".6" stroke-dasharray="2 1.2"/><rect x="${cx - L2}" y="${cy - w}" width="${L2}" height="${2 * w}" fill="#d3def4" stroke="#2b62c9" stroke-width=".6" stroke-dasharray="2 1.2"/>`;
+    s += L(cx + L2 - 6, cy + 2.6, 'N', 8, '#d33a2c') + L(cx - L2 + 6, cy + 2.6, 'S', 8, '#2b62c9'); }
+  if (k === 'u') { const { L: Lu, gap, w } = PAR.u, a = Lu * mm / 2, g = gap * mm / 2, ww = w * mm;
+    s += `<path d="M${cx + a} ${cy - g} V${cy - g - ww} H${cx - a} V${cy + g + ww} H${cx + a} V${cy + g} H${cx - a + ww} V${cy - g} Z" fill="#eceff3" stroke="#555" stroke-width=".6" stroke-dasharray="2 1.2"/>`;
+    s += L(cx + a + 5, cy - g - ww / 2 + 2.6, 'N', 8, '#d33a2c') + L(cx + a + 5, cy + g + ww / 2 + 2.6, 'S', 8, '#2b62c9'); }
+  if (k === 'sol') { const a = PAR.sol.L * mm / 2, r = PAR.sol.R * mm;
+    s += `<rect x="${cx - a}" y="${cy - r}" width="${2 * a}" height="${2 * r}" fill="#f8efe1" stroke="#b07a2a" stroke-width=".6" stroke-dasharray="2 1.2"/>`;
+    for (let i = 0; i <= 12; i++) { const x = cx - a + 2 * a * i / 12; s += `<line x1="${x}" y1="${cy - r}" x2="${x}" y2="${cy + r}" stroke="#b07a2a" stroke-width=".35"/>`; } }
+  if (k === 'coil') { const r = PAR.coil.R * mm; s += `<rect x="${cx - 2}" y="${cy - r}" width="4" height="${2 * r}" fill="#f8efe1" stroke="#b07a2a" stroke-width=".6" stroke-dasharray="2 1.2"/>`; }
+  if (k === 'sol' || k === 'coil') s += `<line x1="${cx - 70}" y1="${cy}" x2="${cx + 70}" y2="${cy}" stroke="#888" stroke-width=".4" stroke-dasharray="3 2"/>` + T(cx + 82, cy + 1.5, 'المحور', 3.6, '#666', 400);
+  if (k === 'wire') s += `<circle cx="${cx}" cy="${cy}" r="3" fill="none" stroke="#111" stroke-width=".6"/><line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#111" stroke-width=".4"/><line x1="${cx}" y1="${cy - 6}" x2="${cx}" y2="${cy + 6}" stroke="#111" stroke-width=".4"/>`;
+  s += `<g transform="translate(85 98) scale(${40 / 70})">${markerSVG(id, 70)}</g>`;
+  s += L(200, 142, '#' + id, 3.5, '#999');
+  return s + '</svg>'; }
+$('bCards').onclick = () => { const w = $('cards'); w.innerHTML = [0, 1, 2, 3, 4, 5].map(id => `<div class="card5">${cardSVG(id)}</div>`).join(''); document.body.classList.add('printing'); setTimeout(() => { window.print(); }, 150); };
+window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
+window.__cards = (id) => cardSVG(id); window.__arList = () => arList(); window.__TR = TR;
+})();
+
+</script>
+</body>
+</html>
