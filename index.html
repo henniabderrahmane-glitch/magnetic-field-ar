@@ -64,10 +64,11 @@ details summary { cursor: pointer; font-weight: 700; }
     </div>
     <div class="row" id="arbar" hidden><span id="arInfo"></span></div>
     <div class="row">
-      <span class="lab">إظهار :</span>
-      <button class="btn" data-opt="lines">خطوط الحقل</button><button class="btn" data-opt="flow">الحركة على الخطوط</button><button class="btn" data-opt="comp">إبر البوصلة</button>
+      <span class="lab">الطيف :</span><button class="btn" data-style="grad">خطوط ملونة حسب الشدة</button><button class="btn" data-style="mono">خطوط بلون واحد</button><button class="btn" data-style="filings">برادة الحديد</button>
+    </div>
+    <div class="row"><span class="lab">إظهار :</span><button class="btn" data-opt="lines">خطوط الحقل</button><button class="btn" data-opt="flow">الحركة على الخطوط</button><button class="btn" data-opt="comp">إبر البوصلة</button>
       <label class="hint">عدد الخطوط <input type="range" id="dens" min=".5" max="2" step=".25" value="1"></label>
-      <label class="hint">حجم الرسم <input type="range" id="size" min="1" max="3" step=".1" value="1.6"></label>
+      <label class="hint">سُمك الخطوط <input type="range" id="size" min=".5" max="2.5" step=".1" value="1"></label>
       <button class="btn" id="bCur" hidden>⇄ عكس جهة التيار I</button>
     </div>
     <details><summary>أبعاد المجسمات (cm)</summary>
@@ -83,7 +84,7 @@ details summary { cursor: pointer; font-weight: 700; }
     </details>
     <div class="row"><button class="btn" id="bBack">→ البداية</button></div>
   </div>
-  <p class="hint" style="margin-top:14px">إعداد الأستاذ حني عبد الرحمان · الإصدار 2</p>
+  <p class="hint" style="margin-top:14px">إعداد الأستاذ حني عبد الرحمان · الإصدار 3</p>
 </div>
 <div id="cards"></div>
 <script>
@@ -177,20 +178,30 @@ function drawScene(g, map, scene, t, opt, ar) {
   const { objs, lines, comp } = scene, px = (p) => map(p[0], p[1]);
   const sc = Math.hypot(...sub2(map(1, 0), map(0, 0))) || 20, Z = opt.size || 1.6, D = opt.dpr || 1;   // px per cm (local) ; drawing size ; device pixels
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-  if (opt.lines) lines.forEach(L => { const P = L.map(px);
-    g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
-    g.strokeStyle = ar ? 'rgba(255,255,255,.6)' : 'rgba(47,111,214,.3)'; g.lineWidth = (ar ? 5 : 3.4) * Z * D; g.stroke();
-    g.strokeStyle = COL.line; g.lineWidth = (ar ? 2.6 : 2) * Z * D; g.stroke();
-    if (opt.flow) { g.setLineDash([sc * .25, sc * .75]); g.lineDashOffset = -t * sc * 1.6; g.strokeStyle = ar ? '#fff' : '#0b3a8c'; g.lineWidth = (ar ? 3.2 : 2.6) * Z * D; g.stroke(); g.setLineDash([]); }
-    // arrows every ~4 cm
+  const style = opt.style || 'grad', lw = (ar ? 2 : 1.6) * Z * D;
+  // colour of a point : field strength (log) -> cool ... warm
+  const PAL = [[59, 76, 192], [70, 150, 210], [120, 190, 160], [242, 193, 78], [228, 87, 46]];
+  const pal = (u) => { u = Math.max(0, Math.min(1, u)) * (PAL.length - 1); const i = Math.min(PAL.length - 2, Math.floor(u)), f = u - i, a = PAL[i], b = PAL[i + 1];
+    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`; };
+  const mono = ar ? '#ffd166' : '#1f3b73';
+  if (opt.lines && style !== 'filings') lines.forEach((L, li) => { const P = L.map(px), M = scene.mags ? scene.mags[li] : null, col = (i) => style === 'grad' && M ? pal(M[i]) : mono;
+    if (ar) { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = lw + 1.6 * D; g.stroke(); }
+    if (style === 'grad' && M) for (let i = 0; i < P.length - 1; i += 4) { const j = Math.min(P.length - 1, i + 4); g.beginPath(); g.moveTo(P[i][0], P[i][1]); for (let k = i + 1; k <= j; k++) g.lineTo(P[k][0], P[k][1]); g.strokeStyle = col(Math.min(j, i + 2)); g.lineWidth = lw; g.stroke(); }
+    else { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = mono; g.lineWidth = lw; g.stroke(); }
+    if (opt.flow) { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.setLineDash([.1, sc * 1.3]); g.lineDashOffset = -t * sc * 1.5;
+      g.strokeStyle = ar ? '#fff' : '#0b1f44'; g.lineWidth = lw * 2.2; g.stroke(); g.setLineDash([]); }
+    // small open arrows every ~4 cm
     let acc = 2;
     for (let i = 1; i < L.length; i++) { acc += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (acc < 4) continue; acc = 0;
-      const a = P[i - 1], b = P[i], an = Math.atan2(b[1] - a[1], b[0] - a[0]), z = Math.max(6 * D, sc * .3) * Z;
-      g.fillStyle = COL.line; g.beginPath(); g.moveTo(b[0] + Math.cos(an) * z, b[1] + Math.sin(an) * z); g.lineTo(b[0] + Math.cos(an + 2.5) * z, b[1] + Math.sin(an + 2.5) * z); g.lineTo(b[0] + Math.cos(an - 2.5) * z, b[1] + Math.sin(an - 2.5) * z); g.closePath(); g.fill(); } });
+      const a = P[i - 1], b = P[i], an = Math.atan2(b[1] - a[1], b[0] - a[0]), z = Math.max(4.5 * D, sc * .2) * Z;
+      g.strokeStyle = col(i); g.lineWidth = lw * 1.1; g.beginPath(); g.moveTo(b[0] + Math.cos(an + 2.6) * z, b[1] + Math.sin(an + 2.6) * z); g.lineTo(b[0], b[1]); g.lineTo(b[0] + Math.cos(an - 2.6) * z, b[1] + Math.sin(an - 2.6) * z); g.stroke(); } });
+  // iron filings : short dark strokes along the field
+  if (opt.lines && style === 'filings' && scene.fil) { g.strokeStyle = ar ? 'rgba(25,25,25,.85)' : 'rgba(40,40,40,.8)'; g.lineWidth = 1.2 * D * Math.max(.7, Z); g.beginPath();
+    scene.fil.forEach(([x, y, ux, uy, h]) => { const a = px([x - ux * h, y - uy * h]), b = px([x + ux * h, y + uy * h]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }); g.stroke(); }
   if (opt.comp) comp.forEach(([x, y, ux, uy]) => { const h = .42, a = px([x - ux * h, y - uy * h]), b = px([x + ux * h, y + uy * h]), m = px([x, y]);
-    g.lineWidth = Math.max(2.5 * D, sc * .13) * Z; g.strokeStyle = '#8c95a3'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(m[0], m[1]); g.stroke();
+    g.lineWidth = Math.max(2 * D, sc * .1) * Z; g.strokeStyle = '#8c95a3'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(m[0], m[1]); g.stroke();
     g.strokeStyle = COL.N; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(b[0], b[1]); g.stroke(); g.fillStyle = '#333'; g.beginPath(); g.arc(m[0], m[1], 1.8, 0, 7); g.fill(); });
-  objs.forEach(B => drawObj(g, map, B, ar, sc, Z * D));
+  objs.forEach(B => drawObj(g, map, B, ar, sc, 1.3 * D));
   g.restore();
 }
 const sub2 = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -222,16 +233,32 @@ function drawObj(g, map, B, ar, sc, Z = 1) {
   if (o.k === 'wire') { curSym(g, map(...B.W(0, 0)), o.I > 0, Math.max(8 * Z, sc * .4)); label(g, map(...B.W(1.1, 1.1)), 'I', '#111', fs * .9); }
 }
 
+/* strength along each line (0..1, log scale) for the colour gradient */
+function lineMags(objs, lines) { const all = [], M = lines.map(L => L.map(([x, y]) => { const [bx, by] = field(objs, x, y), m = Math.log10(Math.hypot(bx, by) + 1e-12); all.push(m); return m; }));
+  all.sort((a, b) => a - b); const lo = all[Math.floor(all.length * .05)] || 0, hi = all[Math.floor(all.length * .97)] || 1;
+  return M.map(L => L.map(m => (m - lo) / Math.max(1e-9, hi - lo))); }
+/* iron filings : random grains (fixed seed) aligned with the field */
+function filings(objs, box, dens) { let sd = 12345; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const A = (box[2] - box[0]) * (box[3] - box[1]), n = Math.min(9000, Math.round(A * 7 * dens)), C = [];
+  for (let i = 0; i < n; i++) { const x = box[0] + rnd() * (box[2] - box[0]), y = box[1] + rnd() * (box[3] - box[1]);
+    if (inBody(objs, x, y) || objs.some(B => B.wire && Math.hypot(x - B.wire.p[0], y - B.wire.p[1]) < .35)) continue;
+    const [bx, by] = field(objs, x, y), m = Math.hypot(bx, by); if (m < 1e-12) continue; C.push([x, y, bx / m, by / m, Math.log10(m)]); }
+  const L = C.map(c => c[4]).sort((a, b) => a - b), lo = L[Math.floor(L.length * .05)] || 0, hi = L[Math.floor(L.length * .98)] || 1, F = [];
+  // grains gather where the field is strong, as real iron filings do
+  C.forEach(c => { const u = Math.max(0, Math.min(1, (c[4] - lo) / Math.max(1e-9, hi - lo))); if (rnd() < .12 + .88 * u * u) F.push([c[0], c[1], c[2], c[3], .08 + .1 * u + rnd() * .08]); });
+  return F; }
+
 (() => {
 'use strict';
 const $ = (id) => document.getElementById(id);
 const view = $('view'), vg = view.getContext('2d'), vid = $('vid');
-const OPT = { lines: true, flow: true, comp: false, dens: 1, size: 1.6, dpr: 1 };
+const OPT = { lines: true, flow: true, comp: false, dens: 1, size: 1, dpr: 1, style: 'grad' };
 let MODE = null;                                         // 'ar' | 'sim'
 
 /* ---------- options ---------- */
 document.querySelectorAll('[data-opt]').forEach(b => { b.classList.toggle('on', !!OPT[b.dataset.opt]); b.onclick = () => { OPT[b.dataset.opt] = !OPT[b.dataset.opt]; b.classList.toggle('on', OPT[b.dataset.opt]); dirty(); }; });
 $('dens').oninput = (e) => { OPT.dens = +e.target.value; dirty(); }; $('size').oninput = (e) => { OPT.size = +e.target.value; };
+document.querySelectorAll('[data-style]').forEach(b => { b.classList.toggle('on', b.dataset.style === OPT.style); b.onclick = () => { OPT.style = b.dataset.style; document.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); dirty(); }; });
 $('zIn').onclick = () => { ZOOM = Math.min(3, ZOOM * 1.25); fit(); }; $('zOut').onclick = () => { ZOOM = Math.max(.5, ZOOM / 1.25); fit(); };
 [['pBarL', 'bar', 'L'], ['pUL', 'u', 'L'], ['pUg', 'u', 'gap'], ['pSolL', 'sol', 'L'], ['pSolR', 'sol', 'R'], ['pCoilR', 'coil', 'R']].forEach(([id, k, f]) => {
   $(id).value = PAR[k][f]; $(id).oninput = (e) => { const v = +e.target.value; if (v > 0) { PAR[k][f] = v; dirty(); } }; });
@@ -241,10 +268,11 @@ let IDIR = 1; $('bCur').onclick = () => { IDIR = -IDIR; SIM.forEach(o => o.I = -
 let SCN = null, SIG = '', lastBuild = 0;
 const dirty = () => { SIG = ''; };
 function scene(list, box) {   // list : [{k, x, y, th, I}]
-  const sig = JSON.stringify([list.map(o => [o.k, +o.x.toFixed(1), +o.y.toFixed(1), +o.th.toFixed(2), o.I]), box.map(v => Math.round(v)), OPT.dens, OPT.comp, PAR]);
+  const sig = JSON.stringify([list.map(o => [o.k, +o.x.toFixed(1), +o.y.toFixed(1), +o.th.toFixed(2), o.I]), box.map(v => Math.round(v)), OPT.dens, OPT.comp, OPT.style, PAR]);
   const now = performance.now();
   if (sig !== SIG && (!SCN || now - lastBuild > 180 || MODE === 'sim')) { SIG = sig; lastBuild = now;
-    const objs = list.map(build); SCN = { objs, lines: OPT.lines ? fieldLines(objs, box, OPT.dens) : [], comp: OPT.comp ? compasses(objs, box, 1.4) : [] }; }
+    const objs = list.map(build); SCN = { objs, lines: OPT.lines && OPT.style !== 'filings' ? fieldLines(objs, box, OPT.dens) : [], comp: OPT.comp ? compasses(objs, box, 1.4) : [] };
+    if (OPT.style === 'grad') SCN.mags = lineMags(objs, SCN.lines); if (OPT.style === 'filings') SCN.fil = filings(objs, box, OPT.dens); }
   return SCN; }
 
 /* ================= simulation mode (no camera) ================= */
